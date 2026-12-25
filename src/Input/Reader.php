@@ -11,10 +11,16 @@
 
 namespace Ahc\Cli\Input;
 
+use Ahc\Cli\Helper\Terminal;
+
 use function array_filter;
+use function constant;
+use function defined;
 use function fgets;
 use function fopen;
 use function implode;
+use function is_array;
+use function is_object;
 use function rtrim;
 use function shell_exec;
 use function stream_get_contents;
@@ -120,17 +126,51 @@ class Reader
      */
     public function readHidden($default = null, ?callable $fn = null): mixed
     {
-        // @codeCoverageIgnoreStart
         if ('\\' === DIRECTORY_SEPARATOR) {
+            if (!Terminal::canExecuteFunction('shell_exec')) {
+                return $this->read($default, $fn);
+            }
+
             return $this->readHiddenWinOS($default, $fn);
         }
-        // @codeCoverageIgnoreEnd
 
-        defined('RUNNING_TEST') || shell_exec('stty -echo');
-        $in = $this->read($default, $fn);
-        defined('RUNNING_TEST') || shell_exec('stty echo');
+        $isTest = defined('RUNNING_TEST');
+        $restore = null;
 
-        echo PHP_EOL;
+        if (!$isTest && Terminal::canExecuteFunction('shell_exec')) {
+            shell_exec('stty -echo');
+            $restore = fn() => shell_exec('stty echo');
+        } elseif (!$isTest
+            && function_exists('posix_isatty')
+            && posix_isatty($this->stream)
+            && function_exists('posix_tty_getattr')
+            && function_exists('posix_tty_setattr')
+            && defined('ECHO')
+            && defined('TCSANOW')
+        ) {
+            $orig = posix_tty_getattr($this->stream);
+            if (is_array($orig)) {
+                $orig = (object) $orig;
+            }
+
+            if (is_object($orig) && isset($orig->c_lflag)) {
+                $echo = constant('ECHO')
+                    | (defined('ECHOK') ? constant('ECHOK') : 0)
+                    | (defined('ECHOCTL') ? constant('ECHOCTL') : 0);
+
+                $mod = clone $orig;
+                $mod->c_lflag &= ~$echo;
+                posix_tty_setattr($this->stream, constant('TCSANOW'), $mod);
+                $restore = fn() => posix_tty_setattr($this->stream, constant('TCSANOW'), $orig);
+            }
+        }
+
+        try {
+            $in = $this->read($default, $fn);
+        } finally {
+            $restore && $restore();
+            echo PHP_EOL;
+        }
 
         return $in;
     }

@@ -59,10 +59,28 @@ class Terminal
     }
 
     /**
+     * Check if exec or shell_exec can be used.
+     *
+     * @param 'exec'|'shell_exec' $function The function to check.
+     *
+     * @internal
+     */
+    public static function canExecuteFunction(string $function): bool
+    {
+       $disabled = array_map('trim', explode(',', ini_get('disable_functions')));
+
+       return function_exists($function) && !in_array($function, $disabled, true);
+    }
+
+    /**
      * Get specified terminal dimension.
      */
     protected function getDimension(string $key): ?int
     {
+        if ( ! self::canExecuteFunction('exec')) {
+            return null;
+        }
+
         if (static::isWindows()) {
             // @codeCoverageIgnoreStart
             return $this->getDimensions()[array_search($key, ['height', 'width'])] ?? null;
@@ -84,6 +102,10 @@ class Terminal
      */
     protected function getDimensions(): array
     {
+        if ( ! self::canExecuteFunction('exec')) {
+            return [];
+        }
+
         exec('mode CON', $output);
 
         if (!is_array($output)) {
