@@ -597,6 +597,33 @@ $progress->option([
 
 ```
 
+### Spinner
+
+Use a spinner when the duration of a task is unknown. The task runs normally while
+a lightweight PHP helper process animates the indicator; the helper stops when the
+task returns or throws.
+
+```php
+$spinner = new Ahc\Cli\Output\Spinner;
+
+$response = $spinner
+    ->message('Waiting for response...')
+    ->run(function () use ($curlHandle) {
+        return curl_exec($curlHandle);
+    });
+```
+
+The task's return value is returned by `run()`, and exceptions are rethrown after
+the spinner stops. `indicators()` can be used to customize the animation:
+
+```php
+$spinner->indicators(['-', '\\', '|', '/']);
+```
+
+The spinner uses PHP's built-in `proc_open` and `proc_terminate` functions and
+does not add a package dependency. Both functions must be enabled in the PHP
+configuration.
+
 ### Writer
 
 Write anything in style.
