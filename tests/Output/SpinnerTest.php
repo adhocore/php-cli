@@ -21,11 +21,12 @@ class SpinnerTest extends CliTestCase
 {
     public function test_run_animates_and_returns_task_result()
     {
-        $spinner = new Spinner(new Writer(static::$ou));
+        $spinner = $this->interactiveSpinner();
 
         $result = $spinner
-            ->message('Loading')
+            ->message('Loading', 'green')
             ->indicators(['-', '\\', '|', '/'])
+            ->interval(50)
             ->run(static function () {
                 usleep(300000);
 
@@ -33,12 +34,13 @@ class SpinnerTest extends CliTestCase
             });
 
         $this->assertSame('done', $result);
-        $this->assertStringContainsString('Loading', file_get_contents(static::$ou));
+        $output = preg_replace('/\033\[[0-9;]*m/', '', file_get_contents(static::$ou));
+        $this->assertStringContainsString('- Loading' . "\r", $output);
     }
 
     public function test_run_rethrows_task_exception()
     {
-        $spinner = new Spinner(new Writer(static::$ou));
+        $spinner = $this->interactiveSpinner();
 
         $this->expectException(LogicException::class);
 
@@ -51,7 +53,7 @@ class SpinnerTest extends CliTestCase
 
     public function test_run_handles_a_task_that_finishes_immediately()
     {
-        $spinner = new Spinner(new Writer(static::$ou));
+        $spinner = $this->interactiveSpinner();
 
         $this->assertSame('done', $spinner->run(static function () {
             return 'done';
@@ -65,5 +67,34 @@ class SpinnerTest extends CliTestCase
         $this->expectException(InvalidArgumentException::class);
 
         $spinner->indicators(['']);
+    }
+
+    public function test_run_does_not_animate_when_output_is_not_interactive()
+    {
+        $spinner = new Spinner(new Writer(static::$ou));
+
+        $this->assertSame('done', $spinner->message('Loading')->run(static function () {
+            return 'done';
+        }));
+        $this->assertSame('', file_get_contents(static::$ou));
+    }
+
+    public function test_interval_must_be_within_supported_range()
+    {
+        $spinner = new Spinner(new Writer(static::$ou));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $spinner->interval(0);
+    }
+
+    private function interactiveSpinner(): Spinner
+    {
+        return new class(new Writer(static::$ou)) extends Spinner {
+            protected function isOutputInteractive(): bool
+            {
+                return true;
+            }
+        };
     }
 }
