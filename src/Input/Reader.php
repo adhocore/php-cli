@@ -140,14 +140,7 @@ class Reader
         if (!$isTest && Terminal::canExecuteFunction('shell_exec')) {
             shell_exec('stty -echo');
             $restore = fn() => shell_exec('stty echo');
-        } elseif (!$isTest
-            && function_exists('posix_isatty')
-            && posix_isatty($this->stream)
-            && function_exists('posix_tty_getattr')
-            && function_exists('posix_tty_setattr')
-            && defined('ECHO')
-            && defined('TCSANOW')
-        ) {
+        } elseif (!$isTest && $this->canUsePosix()) {
             $orig = posix_tty_getattr($this->stream);
             if (is_array($orig)) {
                 $orig = (object) $orig;
@@ -168,7 +161,10 @@ class Reader
         try {
             $in = $this->read($default, $fn);
         } finally {
-            $restore && $restore();
+            if ($restore) {
+                $restore();
+            }
+
             echo PHP_EOL;
         }
 
@@ -200,5 +196,18 @@ class Reader
         }
 
         return $fn ? $fn($in) : $in;
+    }
+
+    /**
+     * Check if we can use posix functions to read hidden input
+     */
+    private function canUsePosix(): bool
+    {
+        return function_exists('posix_isatty')
+            && posix_isatty($this->stream)
+            && function_exists('posix_tty_getattr')
+            && function_exists('posix_tty_setattr')
+            && defined('ECHO')
+            && defined('TCSANOW');
     }
 }
