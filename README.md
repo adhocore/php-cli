@@ -597,6 +597,40 @@ $progress->option([
 
 ```
 
+### Spinner
+
+Use a spinner when the duration of a task is unknown. On Unix, the spinner uses a
+forked process and signals to animate and stop without starting another PHP
+interpreter. On platforms without PCNTL, such as Windows, it uses a PHP helper
+process instead.
+
+```php
+$spinner = new Ahc\Cli\Output\Spinner;
+
+$response = $spinner
+    ->message('Waiting for response...', 'comment')
+    ->interval(100)
+    ->run(function () use ($curlHandle) {
+        return curl_exec($curlHandle);
+    });
+```
+
+The task's return value is returned by `run()`, and its exceptions are rethrown
+after the spinner stops. `interval()` sets the delay between frames in
+milliseconds, and the optional second argument to `message()` selects a `Writer`
+color or style. `indicators()` customizes the animation:
+
+```php
+$spinner->indicators(['-', '\\', '|', '/']);
+```
+
+When output is redirected instead of attached to a terminal, `run()` executes the
+task without drawing the spinner. Spinner display does not impose a timeout on the
+task; configure timeouts on the operation itself (for example, cURL).
+
+No package dependency is added. If PCNTL is unavailable, the spinner requires
+PHP's built-in `proc_open` and `proc_terminate` functions to be enabled.
+
 ### Writer
 
 Write anything in style.

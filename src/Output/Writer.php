@@ -245,6 +245,16 @@ class Writer
     }
 
     /**
+     * Get the output stream.
+     *
+     * @return resource
+     */
+    public function outputStream(): mixed
+    {
+        return $this->stream;
+    }
+
+    /**
      * Magically set methods.
      *
      * @param string $name Like `red`, `bgRed`, 'bold', `error` etc
